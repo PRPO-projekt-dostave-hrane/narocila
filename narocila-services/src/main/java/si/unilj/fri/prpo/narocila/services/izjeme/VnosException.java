@@ -1,13 +1,10 @@
-package si.unilj.fri.prpo.narocila.api.napake;
+package si.unilj.fri.prpo.narocila.services.izjeme;
 
-import jakarta.ws.rs.WebApplicationException;
-
-public class VnosException extends WebApplicationException {
-
+public class VnosException extends DomenskaException {
     private final String pointer;
 
     public VnosException(String pointer, String sporocilo) {
-        super(sporocilo, 422);
+        super(sporocilo);
         this.pointer = pointer;
     }
 
