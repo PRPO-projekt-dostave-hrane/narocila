@@ -27,7 +27,7 @@ Ta repozitorij vsebuje storitev **narocila**, ki skrbi za oddajo naročil, njiho
 
 Na Windowsu namesto `./mvnw` uporabi `.\mvnw.cmd`.
 
-Ukaz generira kodo iz pogodbe, jo prevede in zažene teste (RestAssured), ki preverijo vsako statusno kodo iz pogodbe.
+Ukaz generira kodo iz pogodbe, jo prevede in zažene teste (RestAssured), ki preverijo vsako statusno kodo iz pogodbe (razen 503, ki ga mock podatki ne morejo sprožiti).
 
 ### Zagon
 
