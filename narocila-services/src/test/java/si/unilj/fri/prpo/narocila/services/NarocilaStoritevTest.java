@@ -4,15 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import jakarta.persistence.OptimisticLockException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +55,7 @@ class NarocilaStoritevTest {
 
     private NarociloEntiteta narocilo(String id, StatusNarocila status) {
         List<PostavkaEntiteta> postavke = new ArrayList<>(List.of(
-                new PostavkaEntiteta("j-1", "Margherita", "9.50", "EUR", 2)));
+                new PostavkaEntiteta("j-1", "Margherita", new BigDecimal("9.50"), "EUR", 2)));
         return new NarociloEntiteta(id, "r-1", status.name(), postavke,
                 "Večna pot 113, Ljubljana", OffsetDateTime.parse("2026-11-14T18:00:00Z"), null, null);
     }
@@ -158,6 +162,17 @@ class NarocilaStoritevTest {
 
         assertEquals("slab-prehod", napaka.tip());
         assertEquals("PLACANO", entiteta.getStatus());
+    }
+
+    @Test
+    void socasnaSpremembaObFlushVrzeKonflikt() {
+        NarociloEntiteta entiteta = narocilo("n-1", StatusNarocila.CAKA_NA_SPREJEM);
+        when(repozitorij.najdi("n-1")).thenReturn(Optional.of(entiteta));
+        doThrow(new OptimisticLockException()).when(repozitorij).flush();
+
+        KonfliktException napaka = assertThrows(KonfliktException.class, () -> storitev.sprejmi("n-1"));
+
+        assertEquals("slab-prehod", napaka.tip());
     }
 
     @Test

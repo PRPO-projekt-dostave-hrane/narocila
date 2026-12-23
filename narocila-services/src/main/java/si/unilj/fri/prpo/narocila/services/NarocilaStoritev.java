@@ -1,5 +1,6 @@
 package si.unilj.fri.prpo.narocila.services;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -10,6 +11,8 @@ import java.util.function.Supplier;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.transaction.Transactional;
 
 import si.unilj.fri.prpo.narocila.persistence.NarocilaRepozitorij;
 import si.unilj.fri.prpo.narocila.persistence.NarociloEntiteta;
@@ -32,6 +35,7 @@ public class NarocilaStoritev {
         this.katalog = katalog;
     }
 
+    @Transactional
     public Narocilo ustvari(String restavracijaId, String naslovDostave, List<NovaPostavka> nove) {
         if (!katalog.restavracijaObstaja(restavracijaId)) {
             throw new VnosException("#/restavracijaId", "Restavracija " + restavracijaId + " ne obstaja.");
@@ -44,7 +48,7 @@ public class NarocilaStoritev {
             if (!jed.razpolozljiva()) {
                 throw new KonfliktException("jed-ni-na-voljo", "Jed " + nova.jedId() + " ni na voljo.");
             }
-            postavke.add(new PostavkaEntiteta(nova.jedId(), jed.ime(), jed.znesek(), jed.valuta(), nova.kolicina()));
+            postavke.add(new PostavkaEntiteta(nova.jedId(), jed.ime(), new BigDecimal(jed.znesek()), jed.valuta(), nova.kolicina()));
         }
 
         NarociloEntiteta narocilo = new NarociloEntiteta(
@@ -69,34 +73,37 @@ public class NarocilaStoritev {
     }
 
     public Narocilo najdi(String narociloId) {
-        NarociloEntiteta narocilo = najdiEntiteto(narociloId);
-        synchronized (narocilo) {
-            return Narocilo.vDomeno(narocilo);
-        }
+        return Narocilo.vDomeno(najdiEntiteto(narociloId));
     }
 
+    @Transactional
     public Narocilo sprejmi(String narociloId) {
         return prehod(narociloId, StatusNarocila.SPREJETO, "sprejeti", StatusNarocila.CAKA_NA_SPREJEM);
     }
 
+    @Transactional
     public Narocilo zavrni(String narociloId) {
         return prehod(narociloId, StatusNarocila.ZAVRNJENO, "zavrniti", StatusNarocila.CAKA_NA_SPREJEM);
     }
 
+    @Transactional
     public Narocilo preklici(String narociloId) {
         return prehod(narociloId, StatusNarocila.PREKLICANO, "preklicati",
                 StatusNarocila.CAKA_NA_SPREJEM, StatusNarocila.SPREJETO);
     }
 
+    @Transactional
     public Narocilo prevzemi(String narociloId) {
         return prehod(narociloId, StatusNarocila.V_DOSTAVI, "prevzeti", StatusNarocila.PLACANO);
     }
 
+    @Transactional
     public Narocilo dostavi(String narociloId) {
         return prehod(narociloId, StatusNarocila.DOSTAVLJENO, "dostaviti", StatusNarocila.V_DOSTAVI);
     }
 
-    public synchronized Narocilo placaj(UUID placilniKljuc, String narociloId) {
+    @Transactional
+    public Narocilo placaj(UUID placilniKljuc, String narociloId) {
         NarociloEntiteta narocilo = najdiEntiteto(narociloId);
 
         Optional<NarociloEntiteta> zIstimKljucem = repozitorij.najdiPoPlacilnemKljucu(placilniKljuc);
@@ -104,30 +111,38 @@ public class NarocilaStoritev {
             if (!zIstimKljucem.get().getId().equals(narociloId)) {
                 throw new NeveljavnaZahtevaException("Idempotency-Key je že uporabljen za drugo naročilo.");
             }
-            return najdi(narociloId);
-        }
-
-        synchronized (narocilo) {
-            StatusNarocila status = StatusNarocila.valueOf(narocilo.getStatus());
-            if (status != StatusNarocila.SPREJETO) {
-                throw new KonfliktException("slab-prehod", "Naročila " + narociloId + " s statusom " + status + " ni mogoče plačati.");
-            }
-            narocilo.setPlacilniKljuc(placilniKljuc);
-            narocilo.setTransakcijaId("tx-" + UUID.randomUUID());
-            narocilo.setStatus(StatusNarocila.PLACANO.name());
             return Narocilo.vDomeno(narocilo);
         }
+
+        StatusNarocila status = StatusNarocila.valueOf(narocilo.getStatus());
+        if (status != StatusNarocila.SPREJETO) {
+            throw new KonfliktException("slab-prehod", "Naročila " + narociloId + " s statusom " + status + " ni mogoče plačati.");
+        }
+        narocilo.setPlacilniKljuc(placilniKljuc);
+        narocilo.setTransakcijaId("tx-" + UUID.randomUUID());
+        narocilo.setStatus(StatusNarocila.PLACANO.name());
+        zapisi(narociloId);
+        return Narocilo.vDomeno(narocilo);
     }
 
     private Narocilo prehod(String narociloId, StatusNarocila novi, String dejanje, StatusNarocila... dovoljeni) {
         NarociloEntiteta narocilo = najdiEntiteto(narociloId);
-        synchronized (narocilo) {
-            StatusNarocila trenutni = StatusNarocila.valueOf(narocilo.getStatus());
-            if (!List.of(dovoljeni).contains(trenutni)) {
-                throw new KonfliktException("slab-prehod", "Naročila " + narociloId + " s statusom " + trenutni + " ni mogoče " + dejanje + ".");
-            }
-            narocilo.setStatus(novi.name());
-            return Narocilo.vDomeno(narocilo);
+        StatusNarocila trenutni = StatusNarocila.valueOf(narocilo.getStatus());
+        if (!List.of(dovoljeni).contains(trenutni)) {
+            throw new KonfliktException("slab-prehod", "Naročila " + narociloId + " s statusom " + trenutni + " ni mogoče " + dejanje + ".");
+        }
+        narocilo.setStatus(novi.name());
+        zapisi(narociloId);
+        return Narocilo.vDomeno(narocilo);
+    }
+
+    // Spremembo zapišemo takoj, da sočasen prehod istega naročila (npr. sprejem in zavrnitev hkrati)
+    // vrne 409 in ne 500. Status, iz katerega je prehod veljal, se je medtem spremenil.
+    private void zapisi(String narociloId) {
+        try {
+            repozitorij.flush();
+        } catch (OptimisticLockException e) {
+            throw new KonfliktException("slab-prehod", "Naročilo " + narociloId + " je medtem spremenil nekdo drug.");
         }
     }
 

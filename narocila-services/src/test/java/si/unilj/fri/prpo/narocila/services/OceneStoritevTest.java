@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +44,7 @@ class OceneStoritevTest {
 
     private NarociloEntiteta narocilo(String id, StatusNarocila status) {
         List<PostavkaEntiteta> postavke = new ArrayList<>(List.of(
-                new PostavkaEntiteta("j-1", "Margherita", "9.50", "EUR", 1)));
+                new PostavkaEntiteta("j-1", "Margherita", new BigDecimal("9.50"), "EUR", 1)));
         return new NarociloEntiteta(id, "r-1", status.name(), postavke,
                 "Večna pot 113, Ljubljana", OffsetDateTime.parse("2026-11-13T19:00:00Z"), "tx-0005", null);
     }

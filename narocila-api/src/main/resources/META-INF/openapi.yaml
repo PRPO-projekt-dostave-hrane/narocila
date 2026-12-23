@@ -426,6 +426,7 @@ components:
       properties: 
         jedId:
           type: string
+          maxLength: 64
           example: j-12
         kolicina:
           type: integer
@@ -440,6 +441,7 @@ components:
       properties: 
         restavracijaId:
           type: string
+          maxLength: 64
           example: r-1
         postavke:
           type: array
@@ -448,6 +450,7 @@ components:
             $ref: "#/components/schemas/NovaPostavka"
         naslovDostave:
           type: string
+          maxLength: 200
           example: Večna pot 113, Ljubljana
     Cena:
       type: object

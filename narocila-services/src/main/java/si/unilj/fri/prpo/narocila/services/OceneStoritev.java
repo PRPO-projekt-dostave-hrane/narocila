@@ -5,6 +5,7 @@ import java.time.ZoneOffset;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 import si.unilj.fri.prpo.narocila.persistence.NarocilaRepozitorij;
 import si.unilj.fri.prpo.narocila.persistence.NarociloEntiteta;
@@ -24,6 +25,7 @@ public class OceneStoritev {
         this.ocene = ocene;
     }
 
+    @Transactional
     public Ocena oceni(String narociloId, int ocena, String komentar) {
         NarociloEntiteta narocilo = narocila.najdi(narociloId).orElseThrow(() -> new NiNajdenoException("Naročilo ni bilo najdeno."));
 
