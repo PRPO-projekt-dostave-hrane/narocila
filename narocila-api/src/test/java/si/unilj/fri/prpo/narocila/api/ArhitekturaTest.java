@@ -25,4 +25,9 @@ class ArhitekturaTest {
     static final ArchRule storitveNePoznajoHttp = noClasses()
             .that().resideInAPackage("..services..")
             .should().dependOnClassesThat().resideInAPackage("jakarta.ws.rs..");
+
+    @ArchTest
+    static final ArchRule apiNePoznaJpa = noClasses()
+            .that().resideInAPackage("..api..")
+            .should().dependOnClassesThat().resideInAPackage("jakarta.persistence..");
 }

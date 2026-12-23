@@ -131,6 +131,19 @@ class NarocilaVirTest {
     }
 
     @Test
+    void predolgNaslovVrne422() {
+        given().contentType(ContentType.JSON)
+                .body("""
+                        {"restavracijaId": "r-1",
+                         "postavke": [{"jedId": "j-1", "kolicina": 1}],
+                         "naslovDostave": "%s"}
+                        """.formatted("a".repeat(201)))
+                .when().post(NAROCILA)
+                .then().statusCode(422)
+                .body("errors[0].pointer", equalTo("#/naslovDostave"));
+    }
+
+    @Test
     void jedNiNaVoljoVrne409() {
         given().contentType(ContentType.JSON)
                 .body("""

@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: narocila-postgres
+    environment:
+      POSTGRES_DB: narocila
+      POSTGRES_USER: narocila
+      POSTGRES_PASSWORD: narocila
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - narocila-podatki:/var/lib/postgresql
+
+volumes:
+  narocila-podatki:

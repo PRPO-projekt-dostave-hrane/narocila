@@ -1,15 +1,31 @@
 package si.unilj.fri.prpo.narocila.persistence;
 
+import java.math.BigDecimal;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+
+@Embeddable
 public class PostavkaEntiteta {
+
+    @Column(name = "jed_id", nullable = false, length = 64)
     private String jedId;
+
+    @Column(nullable = false, length = 120)
     private String ime;
-    private String znesek;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal znesek;
+
+    @Column(nullable = false, length = 3)
     private String valuta;
+
+    @Column(nullable = false)
     private int kolicina;
 
-    public PostavkaEntiteta() {}
+    protected PostavkaEntiteta() {}
 
-    public PostavkaEntiteta(String jedId, String ime, String znesek, String valuta, int kolicina) {
+    public PostavkaEntiteta(String jedId, String ime, BigDecimal znesek, String valuta, int kolicina) {
         this.jedId = jedId;
         this.ime = ime;
         this.znesek = znesek;
@@ -33,11 +49,11 @@ public class PostavkaEntiteta {
         this.ime = ime;
     }
 
-    public String getZnesek() {
+    public BigDecimal getZnesek() {
         return znesek;
     }
 
-    public void setZnesek(String znesek) {
+    public void setZnesek(BigDecimal znesek) {
         this.znesek = znesek;
     }
 
