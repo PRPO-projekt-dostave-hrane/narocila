@@ -13,6 +13,7 @@ import si.unilj.fri.prpo.narocila.api.model.Problem;
 import si.unilj.fri.prpo.narocila.api.model.ValidacijskiProblem;
 import si.unilj.fri.prpo.narocila.services.izjeme.DomenskaException;
 import si.unilj.fri.prpo.narocila.services.izjeme.KonfliktException;
+import si.unilj.fri.prpo.narocila.services.izjeme.NedosegljivaStoritevException;
 import si.unilj.fri.prpo.narocila.services.izjeme.NeveljavnaZahtevaException;
 import si.unilj.fri.prpo.narocila.services.izjeme.NiNajdenoException;
 import si.unilj.fri.prpo.narocila.services.izjeme.VnosException;
@@ -46,13 +47,16 @@ public class DomenskaNapakaMapper implements ExceptionMapper<DomenskaException> 
             case NiNajdenoException n -> Response.Status.NOT_FOUND;
             case NeveljavnaZahtevaException z -> Response.Status.BAD_REQUEST;
             case KonfliktException k -> Response.Status.CONFLICT;
+            case NedosegljivaStoritevException n -> Response.Status.SERVICE_UNAVAILABLE;
             default -> Response.Status.INTERNAL_SERVER_ERROR;
         };
         int status = statusInfo.getStatusCode();
 
-        String type = (e instanceof KonfliktException k)
-                ? HttpNapakaMapper.OSNOVA + k.tip()
-                : HttpNapakaMapper.tip(status);
+        String type = switch (e) {
+            case KonfliktException k -> HttpNapakaMapper.OSNOVA + k.tip();
+            case NedosegljivaStoritevException n -> HttpNapakaMapper.OSNOVA + n.tip();
+            default -> HttpNapakaMapper.tip(status);
+        };
 
         Problem problem = new Problem()
         .type(type)
