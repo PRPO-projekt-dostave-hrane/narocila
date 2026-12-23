@@ -8,7 +8,7 @@ import io.restassured.http.ContentType;
 
 /**
  * Pomožne metode za teste: ustvarijo svežo naročilo in ga premaknejo v želeni status.
- * Testi tako ne spreminjajo mock podatkov, od katerih so odvisni drugi testi.
+ * Testi tako ne spreminjajo testnih podatkov, od katerih so odvisni drugi testi.
  */
 final class Pomoc {
 
