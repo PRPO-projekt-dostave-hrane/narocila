@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,11 +30,13 @@ import si.unilj.fri.prpo.narocila.persistence.NarocilaRepozitorij;
 import si.unilj.fri.prpo.narocila.persistence.NarociloEntiteta;
 import si.unilj.fri.prpo.narocila.persistence.PostavkaEntiteta;
 import si.unilj.fri.prpo.narocila.services.izjeme.KonfliktException;
+import si.unilj.fri.prpo.narocila.services.izjeme.NedosegljivaStoritevException;
 import si.unilj.fri.prpo.narocila.services.izjeme.NeveljavnaZahtevaException;
 import si.unilj.fri.prpo.narocila.services.izjeme.NiNajdenoException;
 import si.unilj.fri.prpo.narocila.services.izjeme.VnosException;
 import si.unilj.fri.prpo.narocila.services.odjemalci.JedIzKataloga;
 import si.unilj.fri.prpo.narocila.services.odjemalci.KatalogOdjemalec;
+import si.unilj.fri.prpo.narocila.services.odjemalci.PlacilaOdjemalec;
 
 @ExtendWith(MockitoExtension.class)
 class NarocilaStoritevTest {
@@ -44,13 +47,16 @@ class NarocilaStoritevTest {
     @Mock
     KatalogOdjemalec katalog;
 
+    @Mock
+    PlacilaOdjemalec placila;
+
     NarocilaStoritev storitev;
 
     private final UUID kljuc = UUID.randomUUID();
 
     @BeforeEach
     void pripravi() {
-        storitev = new NarocilaStoritev(repozitorij, katalog);
+        storitev = new NarocilaStoritev(repozitorij, katalog, placila);
     }
 
     private NarociloEntiteta narocilo(String id, StatusNarocila status) {
@@ -198,16 +204,32 @@ class NarocilaStoritevTest {
     // placilo
 
     @Test
-    void placajSprejetoNastaviTransakcijoInKljuc() {
+    void placajSprejetoPosljeSkupajPlacilomInShraniTransakcijo() {
         NarociloEntiteta entiteta = narocilo("n-2", StatusNarocila.SPREJETO);
         when(repozitorij.najdi("n-2")).thenReturn(Optional.of(entiteta));
         when(repozitorij.najdiPoPlacilnemKljucu(kljuc)).thenReturn(Optional.empty());
+        when(placila.placaj(kljuc, "n-2", "19.00", "EUR")).thenReturn("tx-123");
 
         Narocilo narocilo = storitev.placaj(kljuc, "n-2");
 
         assertEquals(StatusNarocila.PLACANO, narocilo.status());
-        assertTrue(narocilo.transakcijaId().startsWith("tx-"));
+        assertEquals("tx-123", narocilo.transakcijaId());
         assertEquals(kljuc, entiteta.getPlacilniKljuc());
+    }
+
+    @Test
+    void nedosegljivaPlacilaNeSpremenijoNarocila() {
+        NarociloEntiteta entiteta = narocilo("n-2", StatusNarocila.SPREJETO);
+        when(repozitorij.najdi("n-2")).thenReturn(Optional.of(entiteta));
+        when(repozitorij.najdiPoPlacilnemKljucu(kljuc)).thenReturn(Optional.empty());
+        when(placila.placaj(kljuc, "n-2", "19.00", "EUR"))
+                .thenThrow(new NedosegljivaStoritevException("placila-nedosegljiva", "Plačila trenutno niso dosegljiva."));
+
+        assertThrows(NedosegljivaStoritevException.class, () -> storitev.placaj(kljuc, "n-2"));
+
+        assertEquals("SPREJETO", entiteta.getStatus());
+        assertEquals(null, entiteta.getPlacilniKljuc());
+        verify(repozitorij, never()).flush();
     }
 
     @Test
@@ -222,6 +244,7 @@ class NarocilaStoritevTest {
 
         assertEquals(StatusNarocila.PLACANO, narocilo.status());
         assertEquals("tx-0003", narocilo.transakcijaId());
+        verify(placila, never()).placaj(any(), anyString(), anyString(), anyString());
     }
 
     @Test
@@ -234,6 +257,7 @@ class NarocilaStoritevTest {
 
         assertThrows(NeveljavnaZahtevaException.class, () -> storitev.placaj(kljuc, "n-2"));
         assertEquals("SPREJETO", entiteta.getStatus());
+        verify(placila, never()).placaj(any(), anyString(), anyString(), anyString());
     }
 
     @Test
@@ -246,5 +270,6 @@ class NarocilaStoritevTest {
 
         assertEquals("slab-prehod", napaka.tip());
         assertEquals("CAKA_NA_SPREJEM", entiteta.getStatus());
+        verify(placila, never()).placaj(any(), anyString(), anyString(), anyString());
     }
 }
