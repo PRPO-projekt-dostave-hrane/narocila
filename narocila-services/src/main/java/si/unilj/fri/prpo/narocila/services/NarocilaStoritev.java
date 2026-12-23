@@ -23,16 +23,19 @@ import si.unilj.fri.prpo.narocila.services.izjeme.NiNajdenoException;
 import si.unilj.fri.prpo.narocila.services.izjeme.VnosException;
 import si.unilj.fri.prpo.narocila.services.odjemalci.JedIzKataloga;
 import si.unilj.fri.prpo.narocila.services.odjemalci.KatalogOdjemalec;
+import si.unilj.fri.prpo.narocila.services.odjemalci.PlacilaOdjemalec;
 
 @ApplicationScoped
 public class NarocilaStoritev {
     private final NarocilaRepozitorij repozitorij;
     private final KatalogOdjemalec katalog;
+    private final PlacilaOdjemalec placila;
 
     @Inject
-    NarocilaStoritev(NarocilaRepozitorij repozitorij, KatalogOdjemalec katalog) {
+    NarocilaStoritev(NarocilaRepozitorij repozitorij, KatalogOdjemalec katalog, PlacilaOdjemalec placila) {
         this.repozitorij = repozitorij;
         this.katalog = katalog;
+        this.placila = placila;
     }
 
     @Transactional
@@ -118,8 +121,12 @@ public class NarocilaStoritev {
         if (status != StatusNarocila.SPREJETO) {
             throw new KonfliktException("slab-prehod", "Naročila " + narociloId + " s statusom " + status + " ni mogoče plačati.");
         }
+
+        Narocilo trenutno = Narocilo.vDomeno(narocilo);
+        String transakcijaId = placila.placaj(placilniKljuc, narociloId, trenutno.skupaj(), trenutno.postavke().get(0).valuta());
         narocilo.setPlacilniKljuc(placilniKljuc);
-        narocilo.setTransakcijaId("tx-" + UUID.randomUUID());
+        narocilo.setTransakcijaId(transakcijaId);
+
         narocilo.setStatus(StatusNarocila.PLACANO.name());
         zapisi(narociloId);
         return Narocilo.vDomeno(narocilo);

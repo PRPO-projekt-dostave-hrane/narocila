@@ -8,17 +8,37 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static si.unilj.fri.prpo.narocila.api.vir.Pomoc.NAROCILA;
 
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 
+import si.unilj.fri.prpo.narocila.services.izjeme.NedosegljivaStoritevException;
+import si.unilj.fri.prpo.narocila.services.odjemalci.KatalogOdjemalec;
+import si.unilj.fri.prpo.narocila.services.odjemalci.PlacilaOdjemalec;
+
 @QuarkusTest
 class NarocilaVirTest {
+
+    @InjectMock
+    KatalogOdjemalec katalog;
+
+    @InjectMock
+    PlacilaOdjemalec placila;
+
+    @BeforeEach
+    void pripravi() {
+        Pomoc.nastaviOdjemalca(katalog, placila);
+    }
 
     // GET /v1/narocila
 
@@ -277,5 +297,36 @@ class NarocilaVirTest {
         given().header("Idempotency-Key", UUID.randomUUID().toString())
                 .when().post(NAROCILA + "/n-99/placilo")
                 .then().statusCode(404);
+    }
+
+    // 503, ko druga storitev ni dosegljiva
+
+    @Test
+    void nedosegljivKatalogVrne503() {
+        when(katalog.restavracijaObstaja("r-1"))
+                .thenThrow(new NedosegljivaStoritevException("katalog-nedosegljiv", "Katalog trenutno ni dosegljiv."));
+
+        given().contentType(ContentType.JSON).body(Pomoc.NOVO_NAROCILO)
+                .when().post(NAROCILA)
+                .then().statusCode(503)
+                .contentType("application/problem+json")
+                .body("type", endsWith("katalog-nedosegljiv"));
+    }
+
+    @Test
+    void nedosegljivaPlacilaVrne503InNarociloOstaneSprejeto() {
+        String id = Pomoc.sprejeto();
+        when(placila.placaj(any(), anyString(), anyString(), anyString()))
+                .thenThrow(new NedosegljivaStoritevException("placila-nedosegljiva", "Plačila trenutno niso dosegljiva."));
+
+        given().header("Idempotency-Key", UUID.randomUUID().toString())
+                .when().post(NAROCILA + "/" + id + "/placilo")
+                .then().statusCode(503)
+                .contentType("application/problem+json")
+                .body("type", endsWith("placila-nedosegljiva"));
+
+        given().when().get(NAROCILA + "/" + id)
+                .then().statusCode(200)
+                .body("status", equalTo("SPREJETO"));
     }
 }

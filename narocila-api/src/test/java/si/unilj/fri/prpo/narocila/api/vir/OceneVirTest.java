@@ -5,13 +5,29 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static si.unilj.fri.prpo.narocila.api.vir.Pomoc.NAROCILA;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 
+import si.unilj.fri.prpo.narocila.services.odjemalci.KatalogOdjemalec;
+import si.unilj.fri.prpo.narocila.services.odjemalci.PlacilaOdjemalec;
+
 @QuarkusTest
 class OceneVirTest {
+
+    @InjectMock
+    KatalogOdjemalec katalog;
+
+    @InjectMock
+    PlacilaOdjemalec placila;
+
+    @BeforeEach
+    void pripravi() {
+        Pomoc.nastaviOdjemalca(katalog, placila);
+    }
 
     private static final String OCENA = """
             {"ocena": 4, "komentar": "Hitro in toplo."}
