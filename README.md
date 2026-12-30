@@ -80,3 +80,20 @@ Na Windowsu (PowerShell) daj nastavitev porta v narekovaje: `.\mvnw.cmd quarkus:
 Naslova drugih dveh storitev se nastavita z okoljskima spremenljivkama `KATALOG_URL` in `PLACILA_URL` (privzeto `http://localhost:8081` in `http://localhost:8082`).
 
 Če katalog ali plačila ne odgovorijo v nekaj sekundah, naročila vrnejo **503** s tipom `katalog-nedosegljiv` oziroma `placila-nedosegljiva`.
+
+### Vsebnik
+
+Slika se zgradi z večstopenjskim `Dockerfile` (gradnja z Mavenom, izvajanje z JRE) in je objavljena kot `matick1/narocila`. Swagger UI je na voljo tudi v zapakirani aplikaciji, na `/q/swagger-ui`.
+
+```shell
+docker compose up -d
+docker build -t matick1/narocila:1.0.1 .
+docker run --rm -p 8080:8080 \
+  -e DB_URL=jdbc:postgresql://host.docker.internal:5434/narocila \
+  -e DB_PASSWORD=narocila \
+  matick1/narocila:1.0.1
+```
+
+Storitev je nato na `http://localhost:8080`. Na Windowsu (PowerShell) namesto `\` na koncu vrstice uporabi `` ` ``. Brez `KATALOG_URL` in `PLACILA_URL` vsebnik drugih dveh storitev ne najde, zato oddaja in plačilo vrneta 503.
+
+Celotno aplikacijo (katalog, plačila, naročila in njihove baze) zaženeš z enim ukazom v repozitoriju [namestitev](https://github.com/PRPO-projekt-dostave-hrane/namestitev).
