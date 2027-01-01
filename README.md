@@ -87,13 +87,23 @@ Slika se zgradi z večstopenjskim `Dockerfile` (gradnja z Mavenom, izvajanje z J
 
 ```shell
 docker compose up -d
-docker build -t matick1/narocila:1.0.1 .
+docker build -t matick1/narocila:1.0.2 .
 docker run --rm -p 8080:8080 \
   -e DB_URL=jdbc:postgresql://host.docker.internal:5434/narocila \
   -e DB_PASSWORD=narocila \
-  matick1/narocila:1.0.1
+  matick1/narocila:1.0.2
 ```
 
 Storitev je nato na `http://localhost:8080`. Na Windowsu (PowerShell) namesto `\` na koncu vrstice uporabi `` ` ``. Brez `KATALOG_URL` in `PLACILA_URL` vsebnik drugih dveh storitev ne najde, zato oddaja in plačilo vrneta 503.
+
+Stanje storitve vrnejo končne točke za preverjanje zdravja, ki jih uporablja Kubernetes:
+
+| Končna točka | Vprašanje | Preverja |
+|---|---|---|
+| `/q/health/live` | Ali proces teče? | samo proces |
+| `/q/health/ready` | Ali lahko sprejema zahteve? | tudi povezavo z bazo |
+| `/q/health/started` | Ali se je že zagnala? | zagon |
+
+Odgovor `200` pomeni `UP`, `503` pa `DOWN`. Dosegljivost kataloga in plačil ni del teh kontrol: ko ena od njiju ne odgovori, naročila še vedno delujejo in vrnejo 503 le za oddajo oziroma plačilo.
 
 Celotno aplikacijo (katalog, plačila, naročila in njihove baze) zaženeš z enim ukazom v repozitoriju [namestitev](https://github.com/PRPO-projekt-dostave-hrane/namestitev).
